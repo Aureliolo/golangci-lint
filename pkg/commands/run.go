@@ -490,7 +490,9 @@ func (c *runCommand) acquireFileLock() bool {
 
 	lockFile := filepath.Join(os.TempDir(), "golangci-lint.lock")
 	c.debugf("Locking on file %s...", lockFile)
-	f := flock.New(lockFile)
+	// The file is kept after unlock, so other users must be able to open it.
+	const lockFileMode = 0o644
+	f := flock.New(lockFile, flock.SetPermissions(lockFileMode))
 	const retryDelay = time.Second
 
 	ctx := context.Background()
@@ -515,9 +517,6 @@ func (c *runCommand) releaseFileLock() {
 
 	if err := c.flock.Unlock(); err != nil {
 		c.debugf("Failed to unlock on file: %s", err)
-	}
-	if err := os.Remove(c.flock.Path()); err != nil {
-		c.debugf("Failed to remove lock file: %s", err)
 	}
 }
 
